@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Neon Debt 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f0c29; font-family: -apple-system, sans-serif; }
+        canvas { display: block; width: 100%; height: 100%; }
+        #hud { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; pointer-events: none; z-index: 10; }
+        .badge { background: rgba(15, 12, 41, 0.8); border: 1px solid #ff007f; color: #fff; padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; }
+        #speedometer { border-color: #00f3ff; display: none; }
+        #joystick-zone { position: fixed; bottom: 30px; left: 30px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(0, 243, 255, 0.4); z-index: 20; }
+        #joystick-knob { position: absolute; top: 40px; left: 40px; width: 50px; height: 50px; border-radius: 50%; background: #00f3ff; box-shadow: 0 0 15px #00f3ff; }
+        #controls-right { position: fixed; bottom: 30px; right: 30px; display: flex; gap: 14px; align-items: flex-end; z-index: 20; }
+        .btn { width: 68px; height: 68px; border-radius: 50%; border: 2px solid #fff; background: rgba(15, 12, 41, 0.75); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; text-align: center; }
+        #btn-action { border-color: #ff007f; width: 76px; height: 76px; }
+        #btn-gas { border-color: #00ff88; height: 86px; border-radius: 20px; display: none; }
+        #btn-brake { border-color: #ffaa00; height: 70px; border-radius: 18px; display: none; }
+        #btn-drift { border-color: #00f3ff; display: none; }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="hud">
+        <div class="badge" id="status-text">САН-МАРКО • ПЕШКОМ</div>
+        <div class="badge" id="speedometer">0 КМ/Ч</div>
+    </div>
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="controls-right">
+        <button class="btn" id="btn-action">СЕСТЬ<br>В АВТО</button>
+        <button class="btn" id="btn-drift">РУЧНИК</button>
+        <button class="btn" id="btn-brake">ТОРМОЗ</button>
+        <button class="btn" id="btn-gas">ГАЗ</button>
+    </div>
+    <script type="module" src="./game.js"></script>
+</body>
+</html>
