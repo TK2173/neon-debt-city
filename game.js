@@ -105,3 +105,156 @@ underglow.rotation.x = Math.PI / 2;
 underglow.position.y = 0.12;
 car.add(underglow);
 scene.add(car);
+const input = { joyX: 0, joyY: 0, gas: false, brake: false, drift: false };
+let isDriving = false;
+let carSpeed = 0;
+let carHeading = 0;
+
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyTouchId = null;
+
+function handleJoy(cx, cy) {
+    const r = joyZone.getBoundingClientRect();
+    let dx = cx - (r.left + r.width / 2);
+    let dy = cy - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    if (dist > 45) { dx = (dx / dist) * 45; dy = (dy / dist) * 45; }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    input.joyX = dx / 45;
+    input.joyY = dy / 45;
+}
+
+joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    joyTouchId = e.changedTouches[0].identifier;
+    handleJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) handleJoy(t.clientX, t.clientY);
+    }
+}, { passive: false });
+
+const resetJoy = () => {
+    joyTouchId = null;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+    input.joyX = 0;
+    input.joyY = 0;
+};
+joyZone.addEventListener('touchend', resetJoy);
+joyZone.addEventListener('touchcancel', resetJoy);
+
+const btnAction = document.getElementById('btn-action');
+const btnGas = document.getElementById('btn-gas');
+const btnBrake = document.getElementById('btn-brake');
+const btnDrift = document.getElementById('btn-drift');
+const statusText = document.getElementById('status-text');
+const speedText = document.getElementById('speedometer');
+
+const bindHold = (el, prop) => {
+    el.addEventListener('touchstart', e => { e.preventDefault(); input[prop] = true; }, { passive: false });
+    el.addEventListener('touchend', e => { e.preventDefault(); input[prop] = false; }, { passive: false });
+    el.addEventListener('mousedown', () => input[prop] = true);
+    el.addEventListener('mouseup', () => input[prop] = false);
+};
+bindHold(btnGas, 'gas');
+bindHold(btnBrake, 'brake');
+bindHold(btnDrift, 'drift');
+
+function toggleVehicle() {
+    if (!isDriving) {
+        if (player.position.distanceTo(car.position) < 4.5) {
+            isDriving = true;
+            player.visible = false;
+            statusText.textContent = "САН-МАРКО • ЗА РУЛЕМ";
+            btnAction.textContent = "ВЫЙТИ";
+            btnGas.style.display = "flex";
+            btnBrake.style.display = "flex";
+            btnDrift.style.display = "flex";
+            speedText.style.display = "block";
+        }
+    } else {
+        isDriving = false;
+        player.visible = true;
+        const exitOffset = new THREE.Vector3(-2.3, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), carHeading);
+        player.position.copy(car.position).add(exitOffset);
+        statusText.textContent = "САН-МАРКО • ПЕШКОМ";
+        btnAction.innerHTML = "СЕСТЬ<br>В АВТО";
+        btnGas.style.display = "none";
+        btnBrake.style.display = "none";
+        btnDrift.style.display = "none";
+        speedText.style.display = "none";
+    }
+}
+btnAction.addEventListener('click', toggleVehicle);
+
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'KeyE' || e.code === 'KeyF') toggleVehicle();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function checkCollision(x, z, r) {
+    for (const c of colliders) {
+        if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) return true;
+    }
+    return false;
+}
+
+const clock = new THREE.Clock();
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const moveX = input.joyX + (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+    const moveY = input.joyY + (keys['KeyS'] ? 1 : 0) - (keys['KeyW'] ? 1 : 0);
+    const gas = input.gas || keys['KeyW'] || keys['ArrowUp'];
+    const brake = input.brake || keys['KeyS'] || keys['ArrowDown'];
+    const drift = input.drift || keys['Space'];
+
+    if (!isDriving) {
+        const nextX = player.position.x + moveX * 9.0 * dt;
+        const nextZ = player.position.z + moveY * 9.0 * dt;
+        if (!checkCollision(nextX, player.position.z, 0.5)) player.position.x = nextX;
+        if (!checkCollision(player.position.x, nextZ, 0.5)) player.position.z = nextZ;
+        if (Math.hypot(moveX, moveY) > 0.1) player.rotation.y = Math.atan2(moveX, moveY);
+
+        btnAction.style.opacity = player.position.distanceTo(car.position) < 4.5 ? "1" : "0.4";
+        camera.position.lerp(new THREE.Vector3(player.position.x, 6.5, player.position.z + 9.5), 0.12);
+        camera.lookAt(player.position.x, 1.2, player.position.z);
+    } else {
+        if (gas) carSpeed = Math.min(carSpeed + 26.0 * dt, 42.0);
+        else if (brake) carSpeed = Math.max(carSpeed - 36.0 * dt, -14.0);
+        else carSpeed *= 0.985;
+        if (drift) carSpeed *= 0.97;
+
+        const turnRate = (drift ? 2.9 : 2.0) * (Math.abs(carSpeed) > 1.0 ? Math.sign(carSpeed) : 0);
+        carHeading += (-moveX) * turnRate * dt;
+        car.rotation.y = carHeading;
+
+        const vx = Math.sin(carHeading) * carSpeed * dt;
+        const vz = Math.cos(carHeading) * carSpeed * dt;
+        if (!checkCollision(car.position.x + vx, car.position.z + vz, 1.6)) {
+            car.position.x += vx;
+            car.position.z += vz;
+        } else {
+            carSpeed = -carSpeed * 0.35;
+        }
+
+        speedText.textContent = `${Math.round(Math.abs(carSpeed) * 3.2)} КМ/Ч`;
+        const camOffset = new THREE.Vector3(0, 4.5, -9.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), carHeading);
+        camera.position.lerp(car.position.clone().add(camOffset), 0.14);
+        camera.lookAt(car.position.x, 1.3, car.position.z);
+    }
+    renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+animate();
