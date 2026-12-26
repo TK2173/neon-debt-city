@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StorySystem } from './missions.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f0c38);
@@ -105,6 +106,8 @@ underglow.rotation.x = Math.PI / 2;
 underglow.position.y = 0.12;
 car.add(underglow);
 scene.add(car);
+
+const story = new StorySystem(scene);
 const input = { joyX: 0, joyY: 0, gas: false, brake: false, drift: false };
 let isDriving = false;
 let carSpeed = 0;
@@ -249,6 +252,8 @@ function animate() {
         camera.position.lerp(car.position.clone().add(camOffset), 0.14);
         camera.lookAt(car.position.x, 1.3, car.position.z);
     }
+
+    story.update(player.position, car.position, isDriving, dt);
     renderer.render(scene, camera);
 }
 
